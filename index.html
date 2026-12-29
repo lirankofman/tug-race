@@ -484,7 +484,7 @@
 
 <!-- ENTRY / HOME -->
 <div class="screen" id="entry">
-  <div id="buildTag">BUILD 3.0</div>
+  <div id="buildTag">BUILD 4.0</div>
   <div id="homeTop">
     <button id="careerChip">
       <span class="lvlBadge"><small>LVL</small><b id="wLevel">1</b></span>
@@ -670,12 +670,12 @@ function persistSettings(){ try { localStorage.setItem(SET_KEY, JSON.stringify(s
 // ---------------- fleet, propulsion, tuning & abilities ----------------
 // Six tugs, each with its own shape and character. Shape knobs feed makeTug.
 const TUGS = [
-  { name:'BOLT', tag:'The Trusty Workhorse',   blurb:'The friendly all-rounder. Never complains.',        color:0xff7043, accent:0xffd54f, top:26,   acc:13.5, turn:1.55, grip:6.0, price:0,    shape:{beam:1.0,  house:1.0,  stacks:'twin'} },
-  { name:'ORCA', tag:'The Wild One',   blurb:'Fast, loose and a little bit crazy. Hold on!',      color:0x37474f, accent:0x4dd0e1, top:30,   acc:15.5, turn:1.50, grip:4.2, price:900,  shape:{beam:0.92, house:0.92, stacks:'single'} },
-  { name:'ANCHOR', tag:'The Rock', blurb:'Slow? Maybe. But she turns like she is on rails.',  color:0x66bb6a, accent:0x263238, top:23.5, acc:13.0, turn:1.78, grip:7.6, price:0,    shape:{beam:1.16, house:1.05, stacks:'twin'} },
-  { name:'STORM', tag:'The Speed Diva',  blurb:'Top-speed diva. Slippery when wet — always.',       color:0x29b6f6, accent:0xffffff, top:31,   acc:14.0, turn:1.42, grip:4.4, price:0,    shape:{beam:0.96, house:0.95, stacks:'twin'} },
-  { name:'TITAN', tag:'The Fortress',  blurb:'A floating fortress. Pushes through anything.',     color:0x8d6e63, accent:0xffca28, top:24.5, acc:17.0, turn:1.38, grip:6.8, price:1600, shape:{beam:1.22, house:1.12, stacks:'big'} },
-  { name:'BRUNO', tag:'The Surgeon',  blurb:'The surgeon\'s scalpel. Precision in every turn.', color:0xab47bc, accent:0xffe082, top:25.5, acc:14.5, turn:1.85, grip:7.2, price:1200, shape:{beam:1.0,  house:0.9,  stacks:'single'} },
+  { name:'BOLT', tag:'The Trusty Workhorse',   blurb:'The friendly all-rounder. Never complains.',        color:0xff7043, accent:0xffd54f, top:37.7, acc:17.6, turn:1.55, grip:6.0, price:0,    shape:{beam:1.0,  house:1.0,  stacks:'twin'} },
+  { name:'ORCA', tag:'The Wild One',   blurb:'Fast, loose and a little bit crazy. Hold on!',      color:0x37474f, accent:0x4dd0e1, top:43.5, acc:20.2, turn:1.50, grip:4.2, price:900,  shape:{beam:0.92, house:0.92, stacks:'single'} },
+  { name:'ANCHOR', tag:'The Rock', blurb:'Slow? Maybe. But she turns like she is on rails.',  color:0x66bb6a, accent:0x263238, top:34.1, acc:16.9, turn:1.78, grip:7.6, price:0,    shape:{beam:1.16, house:1.05, stacks:'twin'} },
+  { name:'STORM', tag:'The Speed Diva',  blurb:'Top-speed diva. Slippery when wet — always.',       color:0x29b6f6, accent:0xffffff, top:45.0, acc:18.2, turn:1.42, grip:4.4, price:0,    shape:{beam:0.96, house:0.95, stacks:'twin'} },
+  { name:'TITAN', tag:'The Fortress',  blurb:'A floating fortress. Pushes through anything.',     color:0x8d6e63, accent:0xffca28, top:35.5, acc:22.1, turn:1.38, grip:6.8, price:1600, shape:{beam:1.22, house:1.12, stacks:'big'} },
+  { name:'BRUNO', tag:'The Surgeon',  blurb:'The surgeon\'s scalpel. Precision in every turn.', color:0xab47bc, accent:0xffe082, top:37.0, acc:18.9, turn:1.85, grip:7.2, price:1200, shape:{beam:1.0,  house:0.9,  stacks:'single'} },
 ];
 const PAINTS = [0xff7043, 0x37474f, 0x66bb6a, 0x29b6f6, 0x8d6e63, 0xab47bc, 0xe53935, 0xffca28, 0x26c6da, 0xec407a, 0xf5f7f8, 0x212121];
 // Tuning tracks: every level moves the stat bars AND the handling, with trade-offs.
@@ -753,7 +753,21 @@ const AudioSys = {
       this.roarGain = this.ctx.createGain(); this.roarGain.gain.value = 0;
       this.roarSrc.connect(this.roarFilter); this.roarFilter.connect(this.roarGain); this.roarGain.connect(this.master);
       this.roarSrc.start();
+      // BUILD 4.0 wind: a second looped noise through a lowpass — the whoosh
+      // of speed itself, gain driven by AudioSys.wind()
+      this.windSrc = this.ctx.createBufferSource(); this.windSrc.buffer = nbuf; this.windSrc.loop = true;
+      this.windSrc.playbackRate.value = 0.7;
+      this.windFilter = this.ctx.createBiquadFilter(); this.windFilter.type = 'lowpass'; this.windFilter.frequency.value = 480;
+      this.windGain = this.ctx.createGain(); this.windGain.gain.value = 0;
+      this.windSrc.connect(this.windFilter); this.windFilter.connect(this.windGain); this.windGain.connect(this.master);
+      this.windSrc.start();
     } catch(e) {}
+  },
+  wind(level){
+    if (!this.ctx || !this.windGain) return;
+    const v = (this.muted || !this.engineOn) ? 0 : level;
+    this.windGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.14);
+    if (this.windFilter) this.windFilter.frequency.setTargetAtTime(380 + level * 2600, this.ctx.currentTime, 0.16);
   },
   engine(speedRatio, throttleVal){
     if (!this.ctx || this.muted || !this.engineOn) { if (this.engGain) this.engGain.gain.value = 0; return; }
@@ -1187,14 +1201,46 @@ function updateRain(dt){
 }
 
 // ---------------- track ----------------
-const TRACK_PTS = [
-  [0,-195],[120,-175],[200,-95],[218,15],[175,120],[85,188],[-40,205],[-150,165],
-  [-208,62],[-192,-60],[-122,-152],[-52,-188]
-].map(p => new THREE.Vector3(p[0], 0, p[1]));
-const curve = new THREE.CatmullRomCurve3(TRACK_PTS, true, 'catmullrom', 0.6);
+// BUILD 4.0: a wide regatta OVAL (rounded rectangle) divided into 6 lanes.
+// The path is generated analytically by arc length: straights + quarter-circle
+// corners, sampled evenly into trackPts exactly like the old spline was.
+const OVAL = { a: 210, b: 160, r: 90 };            // half-length (x), half-width (z), corner radius
+const LANE_COUNT = 6, LANE_W = 13, COURSE_HALF = LANE_COUNT * LANE_W / 2; // course half width = 39
+const PLAYER_LANE = 2;                             // the player starts in a middle lane
+function laneOffset(i){ return (i - (LANE_COUNT - 1) / 2) * LANE_W; }
+function laneAtOffset(off){ return THREE.MathUtils.clamp(Math.round(off / LANE_W + (LANE_COUNT - 1) / 2), 0, LANE_COUNT - 1); }
+const ovalSegs = (() => {
+  const { a, b, r } = OVAL, sx = a - r, sz = b - r, arc = Math.PI / 2 * r;
+  // [type, length, data...] — starts at (0,-b) heading +x, counter-clockwise
+  return [
+    { t:'l', len: sx,      x0: 0,   z0: -b,  dx: 1, dz: 0 },
+    { t:'c', len: arc, cx: sx,  cz: -sz, a0: -Math.PI / 2 },
+    { t:'l', len: 2 * sz,  x0: a,   z0: -sz, dx: 0, dz: 1 },
+    { t:'c', len: arc, cx: sx,  cz: sz,  a0: 0 },
+    { t:'l', len: 2 * sx,  x0: sx,  z0: b,   dx: -1, dz: 0 },
+    { t:'c', len: arc, cx: -sx, cz: sz,  a0: Math.PI / 2 },
+    { t:'l', len: 2 * sz,  x0: -a,  z0: sz,  dx: 0, dz: -1 },
+    { t:'c', len: arc, cx: -sx, cz: -sz, a0: Math.PI },
+    { t:'l', len: sx,      x0: -sx, z0: -b,  dx: 1, dz: 0 },
+  ];
+})();
+const ovalLen = ovalSegs.reduce((s, g) => s + g.len, 0);
+function ovalPointAt(d){
+  let dd = ((d % ovalLen) + ovalLen) % ovalLen;
+  for (const g of ovalSegs) {
+    if (dd <= g.len) {
+      if (g.t === 'l') return new THREE.Vector3(g.x0 + g.dx * dd, 0, g.z0 + g.dz * dd);
+      const a = g.a0 + dd / OVAL.r;
+      return new THREE.Vector3(g.cx + Math.cos(a) * OVAL.r, 0, g.cz + Math.sin(a) * OVAL.r);
+    }
+    dd -= g.len;
+  }
+  return new THREE.Vector3(0, 0, -OVAL.b);
+}
 const SAMPLES = 800;
-const trackPts = curve.getSpacedPoints(SAMPLES); // SAMPLES+1 pts, last == first
-const trackLen = curve.getLength();
+const trackPts = [];
+for (let i = 0; i <= SAMPLES; i++) trackPts.push(ovalPointAt(i / SAMPLES * ovalLen));
+const trackLen = ovalLen;
 function trackPointAt(dist){
   const d = ((dist % trackLen) + trackLen) % trackLen;
   const f = d / trackLen * SAMPLES;
@@ -1223,8 +1269,19 @@ const GAP = (() => {
     if (score < bestScore) { bestScore = score; bestD = d; }
   }
   const c = trackPointAt(bestD), t = trackTangentAt(bestD);
-  return { dist: bestD, cx: c.x, cz: c.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x };
+  const nx = -t.z, nz = t.x, lo = laneOffset(PLAYER_LANE);
+  // BUILD 4.0: the gap straddles the PLAYER's lane on the main straight —
+  // he threads it in his own lane; the neighbouring lanes pass beside the tugs
+  return { dist: bestD, cx: c.x + nx * lo, cz: c.z + nz * lo, tx: t.x, tz: t.z, nx, nz };
 })();
+// lateral offset of a world position from the centre line, using a sample idx
+function lateralAt(pos, sampleIdx){
+  const i = ((sampleIdx % SAMPLES) + SAMPLES) % SAMPLES;
+  const p = trackPts[i], q = trackPts[(i + 1) % SAMPLES];
+  let tx = q.x - p.x, tz = q.z - p.z;
+  const m = Math.hypot(tx, tz) || 1; tx /= m; tz /= m;
+  return (pos.x - p.x) * -tz + (pos.z - p.z) * tx;
+}
 
 // ---------------- harbor scenery ----------------
 const obstacles = []; // {x, z, r}
@@ -1464,29 +1521,186 @@ const gulls = [];
   }
 }
 
-// course buoys (pairs) + start gantry
-const buoyList = [];
-const buoyRed = new THREE.MeshPhysicalMaterial({ color:0xe53935, roughness:0.38, metalness:0.08, clearcoat:0.55, clearcoatRoughness:0.28, envMapIntensity:1.15 });
-const buoyGrn = new THREE.MeshPhysicalMaterial({ color:0x00c853, roughness:0.38, metalness:0.08, clearcoat:0.55, clearcoatRoughness:0.28, envMapIntensity:1.15 });
-const buoyGeo = new THREE.CylinderGeometry(1.5, 2.1, 2.6, 10);
-const buoyTopGeo = new THREE.SphereGeometry(0.9, 10, 8);
-function makeBuoy(x, z, mat){
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(buoyGeo, mat); b.position.y = 0.4; b.castShadow = true; g.add(b);
-  const t = new THREE.Mesh(buoyTopGeo, mat); t.position.y = 2.2; g.add(t);
-  g.position.set(x, 0, z); scene.add(g);
-  buoyList.push({ mesh:g, x, z, phase: Math.random() * 6.28, bobT: 0, passCd: -99 });
-  // BUILD 3.0: buoys are visual gate markers only — NO hard collision, ever
+// ---------------- BUILD 4.0: lane divider buoys (instanced) ----------------
+// 7 buoy lines (5 lane dividers + the two course edges) follow the oval every
+// ~13 units. One InstancedMesh for the bodies + one for the tops; per-instance
+// colour drives the boundary-warning flashes. Buoys are visual only — a boat
+// is NEVER stopped by one (pass-through = bobble + splash, see proximity code).
+const dividers = [];   // {x, z, line, dist, phase, idx}
+const divLineColor = k => (k === 0 || k === LANE_COUNT) ? new THREE.Color(0xff8c1a)
+  : new THREE.Color(k % 2 ? 0xe53935 : 0x00c853);
+let divBody = null, divTop = null, divBase = [], divWarn = null, divBob = null, divCd = null;
+{
+  const items = [];
+  for (let i = 0; i < SAMPLES; i += 8) {
+    const bd = i / SAMPLES * trackLen;
+    const dToGap = Math.min(Math.abs(bd - GAP.dist), trackLen - Math.abs(bd - GAP.dist));
+    const p = trackPts[i], tan = trackTangentAt(bd);
+    const nx = -tan.z, nz = tan.x;
+    for (let k = 0; k <= LANE_COUNT; k++) {
+      const off = (k - LANE_COUNT / 2) * LANE_W;
+      // on the gap stretch only the player's own lane edges stay buoyed —
+      // the two big tugs themselves mark the rest of that piece of water
+      if (dToGap < 40 && Math.abs(off - laneOffset(PLAYER_LANE)) > LANE_W * 0.75) continue;
+      items.push({ x: p.x + nx * off, z: p.z + nz * off, line: k, dist: bd, phase: Math.random() * 6.28 });
+    }
+  }
+  const n = items.length;
+  const bodyGeo = new THREE.CylinderGeometry(1.05, 1.5, 2.1, 8);
+  const topGeo = new THREE.SphereGeometry(0.72, 8, 6);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0.08, envMapIntensity: 1.1 });
+  divBody = new THREE.InstancedMesh(bodyGeo, mat, n);
+  divTop = new THREE.InstancedMesh(topGeo, mat.clone(), n);
+  divBody.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  divTop.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  divWarn = new Float32Array(n); divBob = new Float32Array(n); divCd = new Float32Array(n).fill(-99);
+  const dummy = new THREE.Object3D();
+  items.forEach((d, idx) => {
+    d.idx = idx; dividers.push(d);
+    divBase.push(divLineColor(d.line));
+    dummy.position.set(d.x, 0.35, d.z); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    divBody.setMatrixAt(idx, dummy.matrix);
+    dummy.position.y = 1.85; dummy.updateMatrix();
+    divTop.setMatrixAt(idx, dummy.matrix);
+    divBody.setColorAt(idx, divBase[idx]);
+    divTop.setColorAt(idx, divBase[idx]);
+  });
+  divBody.instanceColor.needsUpdate = true;
+  divTop.instanceColor.needsUpdate = true;
+  scene.add(divBody); scene.add(divTop);
 }
-const GATE_EVERY = SAMPLES / 4; // 4 gates per lap
-for (let i = 25; i < SAMPLES; i += 25) {
-  const bd = i / SAMPLES * trackLen;
-  const dToGap = Math.min(Math.abs(bd - GAP.dist), trackLen - Math.abs(bd - GAP.dist));
-  if (dToGap < 46) continue; // keep the gap stretch clear — the two big tugs mark it
-  const p = trackPts[i], tan = trackTangentAt(i / SAMPLES * trackLen);
-  const nx = -tan.z, nz = tan.x;
-  makeBuoy(p.x + nx * 23, p.z + nz * 23, buoyRed);
-  makeBuoy(p.x - nx * 23, p.z - nz * 23, buoyGrn);
+const _divDummy = new THREE.Object3D(), _divCol = new THREE.Color(), _warnCol = new THREE.Color(2.4, 0.32, 0.12);
+function updateDividers(dt, t){
+  // which divider line (if any) should be flashing a warning at the player?
+  let warnLine = -1;
+  if (player && (gameState === 'racing' || gameState === 'count') && !player.eliminated && !player.finished) {
+    const po = lateralAt(player.pos, player.sampleIdx);
+    const rel = po - laneOffset(player.lane);
+    if (LANE_W / 2 - Math.abs(rel) < 4) warnLine = Math.round((laneOffset(player.lane) + Math.sign(rel || 1) * LANE_W / 2) / LANE_W) + LANE_COUNT / 2;
+    else if (Math.abs(po) > COURSE_HALF - 4) warnLine = po > 0 ? LANE_COUNT : 0;
+  }
+  const pDist = player ? (player.sampleIdx / SAMPLES) * trackLen : 0;
+  const pulse = 0.62 + 0.38 * Math.sin(t * 15);
+  const swellF = seaSwell / SWELL;
+  let colorDirty = false;
+  for (let i = 0; i < dividers.length; i++) {
+    const d = dividers[i];
+    // warning target: the warned line, on the stretch of water just ahead
+    let target = 0;
+    if (warnLine === d.line) {
+      let ahead = d.dist - pDist;
+      if (ahead < -trackLen / 2) ahead += trackLen;
+      if (ahead > trackLen / 2) ahead -= trackLen;
+      if (ahead > -18 && ahead < 85) target = 1;
+    }
+    const prev = divWarn[i];
+    divWarn[i] = THREE.MathUtils.damp(prev, target, target > prev ? 11 : 3.2, dt);
+    if (Math.abs(divWarn[i] - prev) > 0.004 || (divWarn[i] > 0.02 && target > 0)) {
+      _divCol.copy(divBase[i]).lerp(_warnCol, Math.min(1, divWarn[i]) * pulse);
+      divBody.setColorAt(i, _divCol); divTop.setColorAt(i, _divCol);
+      colorDirty = true;
+    }
+    if (divBob[i] > 0) divBob[i] = Math.max(0, divBob[i] - dt * 1.8);
+    const bob = divBob[i] * divBob[i];
+    const y = Math.sin(t * 1.35 + d.phase) * 0.30 * swellF - bob * 1.25;
+    _divDummy.position.set(d.x, 0.35 + y, d.z);
+    _divDummy.rotation.set(Math.sin(t * 1.4 + d.phase) * (0.09 + bob * 0.5), 0, Math.cos(t * 1.1 + d.phase) * (0.09 + bob * 0.5));
+    _divDummy.updateMatrix();
+    divBody.setMatrixAt(i, _divDummy.matrix);
+    _divDummy.position.y = 1.85 + y; _divDummy.updateMatrix();
+    divTop.setMatrixAt(i, _divDummy.matrix);
+  }
+  divBody.instanceMatrix.needsUpdate = true;
+  divTop.instanceMatrix.needsUpdate = true;
+  if (colorDirty) { divBody.instanceColor.needsUpdate = true; divTop.instanceColor.needsUpdate = true; }
+}
+
+// ---------------- BUILD 4.0: the glowing pink RIBBON guide (Liran's reference) ----------------
+// A continuous translucent magenta band laid on the water along the player's
+// lane — chevrons flow inside it in the travel direction, the edges glow
+// brighter, and a translucent target zone waits at the far end. A ~190-unit
+// window ahead of the player, rebuilt every frame as a triangle strip.
+const GUIDE_LEN = 190, GUIDE_SEG = 30, GUIDE_HALF = 2.5, CHEVRON_PERIOD = 13;
+const guideUniforms = {
+  uScroll: { value: 0 },
+  uColor: { value: new THREE.Color(1.0, 0.16, 0.66) }, // magenta #ff2fb3-ish
+};
+const guideMat = new THREE.ShaderMaterial({
+  uniforms: guideUniforms, transparent: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: `attribute float aFade; varying vec2 vUv; varying float vFade;
+    void main(){ vUv = uv; vFade = aFade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float uScroll; uniform vec3 uColor; varying vec2 vUv; varying float vFade;
+    void main(){
+      float ph = fract(vUv.y - abs(vUv.x - 0.5) * 1.15 - uScroll);
+      float stripe = smoothstep(0.03, 0.10, ph) * (1.0 - smoothstep(0.34, 0.46, ph));
+      float edge = pow(abs(vUv.x - 0.5) * 2.0, 3.0);
+      float a = vFade * (0.13 + stripe * 0.52 + edge * 0.30);
+      vec3 col = uColor * (0.85 + stripe * 0.95 + edge * 0.85);
+      gl_FragColor = vec4(col, a);
+    }`
+});
+const guideGeo = new THREE.BufferGeometry();
+const guidePos = new Float32Array((GUIDE_SEG + 1) * 2 * 3);
+const guideUv = new Float32Array((GUIDE_SEG + 1) * 2 * 2);
+const guideFade = new Float32Array((GUIDE_SEG + 1) * 2);
+guideGeo.setAttribute('position', new THREE.BufferAttribute(guidePos, 3));
+guideGeo.setAttribute('uv', new THREE.BufferAttribute(guideUv, 2));
+guideGeo.setAttribute('aFade', new THREE.BufferAttribute(guideFade, 1));
+{
+  const idx = [];
+  for (let j = 0; j < GUIDE_SEG; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  guideGeo.setIndex(idx);
+}
+const guideMesh = new THREE.Mesh(guideGeo, guideMat);
+guideMesh.frustumCulled = false; guideMesh.renderOrder = 2; guideMesh.visible = false;
+scene.add(guideMesh);
+// the translucent target zone at the ribbon's far end
+const guideTarget = new THREE.Mesh(new THREE.PlaneGeometry(13, 11),
+  new THREE.MeshBasicMaterial({ color: 0xff2fb3, transparent: true, opacity: 0.22,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+guideTarget.rotation.x = -Math.PI / 2; guideTarget.visible = false; guideTarget.renderOrder = 2;
+scene.add(guideTarget);
+let laneWarnT = 0, guideScroll = 0;
+function updateArrows(dt, t){
+  const show = player && (gameState === 'racing' || gameState === 'count') && !player.eliminated;
+  guideMesh.visible = !!show; guideTarget.visible = !!show;
+  if (!show) return;
+  const lo = laneOffset(PLAYER_LANE);
+  const offLane = Math.abs(lateralAt(player.pos, player.sampleIdx) - lo) > LANE_W / 2 + 1;
+  guideScroll += dt * (offLane ? 2.6 : 1.25); // out of lane: the chevrons hurry, calling him back
+  guideUniforms.uScroll.value = guideScroll;
+  const startD = player.progress - 4;
+  for (let j = 0; j <= GUIDE_SEG; j++) {
+    const d = startD + j / GUIDE_SEG * GUIDE_LEN;
+    const p = trackPointAt(d), tan = trackTangentAt(d);
+    const nx = -tan.z, nz = tan.x;
+    const cx = p.x + nx * lo, cz = p.z + nz * lo;
+    const y = waterHeight(cx, cz, t) * 0.6 + 0.3;
+    const o = j * 6;
+    guidePos[o]     = cx + nx * GUIDE_HALF; guidePos[o + 1] = y; guidePos[o + 2] = cz + nz * GUIDE_HALF;
+    guidePos[o + 3] = cx - nx * GUIDE_HALF; guidePos[o + 4] = y; guidePos[o + 5] = cz - nz * GUIDE_HALF;
+    const v = d / CHEVRON_PERIOD, fr = j / GUIDE_SEG;
+    guideUv[j * 4] = 0; guideUv[j * 4 + 1] = v; guideUv[j * 4 + 2] = 1; guideUv[j * 4 + 3] = v;
+    const fade = Math.min(1, fr / 0.05) * (1 - THREE.MathUtils.smoothstep(fr, 0.6, 1));
+    guideFade[j * 2] = fade; guideFade[j * 2 + 1] = fade;
+  }
+  guideGeo.attributes.position.needsUpdate = true;
+  guideGeo.attributes.uv.needsUpdate = true;
+  guideGeo.attributes.aFade.needsUpdate = true;
+  // target zone at the far end of the window
+  const pd = startD + GUIDE_LEN, pp = trackPointAt(pd), pt = trackTangentAt(pd);
+  guideTarget.position.set(pp.x - pt.z * lo, waterHeight(pp.x, pp.z, t) * 0.6 + 0.32, pp.z + pt.x * lo);
+  guideTarget.rotation.z = -Math.atan2(pt.x, pt.z);
+  guideTarget.material.opacity = 0.16 + 0.10 * (0.5 + 0.5 * Math.sin(t * 3.2));
+  if (offLane && gameState === 'racing') {
+    laneWarnT -= dt;
+    if (laneWarnT <= 0) {
+      laneWarnT = 2.6;
+      const rel = lateralAt(player.pos, player.sampleIdx) - lo;
+      spawnFloater(player.pos.x, player.pos.z, rel > 0 ? '◀ YOUR LANE' : 'YOUR LANE ▶', '');
+    }
+  }
 }
 // start line banner
 (function startBanner(){
@@ -1494,13 +1708,13 @@ for (let i = 25; i < SAMPLES; i += 25) {
   const ang = Math.atan2(tan.x, tan.z);
   const mat = new THREE.MeshPhysicalMaterial({ color:0xffffff, roughness:0.5, metalness:0.05, clearcoat:0.25, clearcoatRoughness:0.45, envMapIntensity:0.8 });
   const dark = new THREE.MeshPhysicalMaterial({ color:0x212121, roughness:0.5, metalness:0.3, clearcoat:0.2, clearcoatRoughness:0.4, envMapIntensity:0.9 });
-  [-19, 19].forEach(off => {
+  [-(COURSE_HALF + 3), COURSE_HALF + 3].forEach(off => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 15, 8), dark);
     post.position.set(p.x - tan.z * off, 6, p.z + tan.x * off); post.castShadow = true; scene.add(post);
   });
-  for (let i = 0; i < 8; i++) {
-    const sq = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 0.4), i % 2 ? dark : mat);
-    sq.position.set(p.x - tan.z * (-17.5 + i * 5), 13.5, p.z + tan.x * (-17.5 + i * 5));
+  for (let i = 0; i < 15; i++) {
+    const sq = new THREE.Mesh(new THREE.BoxGeometry(4.9, 2.4, 0.4), i % 2 ? dark : mat);
+    sq.position.set(p.x - tan.z * (-38 + i * 5.43), 13.5, p.z + tan.x * (-38 + i * 5.43));
     sq.rotation.y = ang + Math.PI / 2; scene.add(sq);
   }
 })();
@@ -1584,10 +1798,11 @@ class WakeTrail {
     scene.add(this.mesh);
   }
   clear(){ this.hist.length = 0; }
-  push(x, z, fx, fz, active){
+  push(x, z, fx, fz, active, minD){
     if (!active) return;
+    const md = minD || 1.2;
     const last = this.hist[this.hist.length - 1];
-    if (last && (last.x - x) ** 2 + (last.z - z) ** 2 < 1.2) return;
+    if (last && (last.x - x) ** 2 + (last.z - z) ** 2 < md * md) return;
     this.hist.push({ x, z, fx, fz });
     if (this.hist.length > this.N) this.hist.shift();
   }
@@ -1596,7 +1811,7 @@ class WakeTrail {
     for (let i = 0; i < n; i++) {
       const p = len ? h[Math.min(i, len - 1)] : null;
       const frac = len > 1 ? Math.min(i, len - 1) / (len - 1) : 0; // 0 oldest -> 1 newest
-      const wdt = 1.7 + (1 - frac) * 5.2;
+      const wdt = (1.7 + (1 - frac) * 5.2) * (this.wScale || 1);
       const rx = p ? p.fz : 0, rz = p ? -p.fx : 0;
       const cx = p ? p.x : 0, cz = p ? p.z : -999;
       const o = i * 6;
@@ -2025,32 +2240,33 @@ function confettiStep(ts){
 }
 function comboMult(){ return Math.min(5, 1 + Math.floor((player ? player.combo : 0) / 2)); }
 let tickNextAt = 0;
-function buoyPassFX(b, big){
-  b.bobT = 1;
+function buoyPassFX(d, big){
+  divBob[d.idx] = 1;
   for (let i = 0; i < (big ? 7 : 4); i++)
-    spawnP(b.x + (Math.random() - 0.5) * 2.4, 1.0, b.z + (Math.random() - 0.5) * 2.4,
+    spawnP(d.x + (Math.random() - 0.5) * 2.4, 1.0, d.z + (Math.random() - 0.5) * 2.4,
       (Math.random() - 0.5) * 3, 2 + Math.random() * 2.4, (Math.random() - 0.5) * 3, 0.5, 4.2, 0.7);
-  if (big) spawnRing(b.x, b.z, 4.5);
+  if (big) spawnRing(d.x, d.z, 4.5);
 }
 function updateBuoyProximity(){
-  // buoys never stop a boat: pass through = bobble + splash + tick;
-  // pass close (within ~6.5) at speed = NEAR MISS: boost bonus + combo
-  for (const b of buoyList) {
+  // BUILD 4.0: near-miss is measured against the lane divider buoys.
+  // Dividers never stop a boat: pass through = bobble + splash + tick;
+  // pass close at speed = NEAR MISS: boost bonus + combo.
+  for (const d of dividers) {
     if (player && !player.eliminated && !player.finished) {
-      const dx = player.pos.x - b.x, dz = player.pos.z - b.z;
+      const dx = player.pos.x - d.x, dz = player.pos.z - d.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 < 49 && raceTime - b.passCd > 3) {
-        const d = Math.sqrt(d2);
-        if (d < 3.1) {
-          b.passCd = raceTime;
-          buoyPassFX(b, false);
+      if (d2 < 64 && raceTime - divCd[d.idx] > 3) {
+        const dist = Math.sqrt(d2);
+        if (dist < 3.1) {
+          divCd[d.idx] = raceTime;
+          buoyPassFX(d, false);
           const now = performance.now();
           if (now > tickNextAt) { AudioSys.tick(); tickNextAt = now + 140; }
-        } else if (Math.abs(player.speed) > 10) {
-          b.passCd = raceTime;
+        } else if (Math.abs(player.speed) > 14) {
+          divCd[d.idx] = raceTime;
           player.boost = Math.min(100, player.boost + 20);
           player.combo++; player.maxCombo = Math.max(player.maxCombo, player.combo);
-          buoyPassFX(b, true);
+          buoyPassFX(d, true);
           AudioSys.nearMiss();
           spawnFloater(player.pos.x, player.pos.z, 'CLOSE! +BOOST', '');
           if (player.combo >= 2) spawnFloater(player.pos.x, player.pos.z - 7, 'COMBO x' + comboMult(), 'combo');
@@ -2059,8 +2275,8 @@ function updateBuoyProximity(){
     }
     for (const v of vessels) {
       if (v.isPlayer || v.eliminated) continue;
-      const dx = v.pos.x - b.x, dz = v.pos.z - b.z;
-      if (dx * dx + dz * dz < 10.2 && b.bobT <= 0) { b.bobT = 1; if (Math.random() < 0.5) buoyPassFX(b, false); }
+      const dx = v.pos.x - d.x, dz = v.pos.z - d.z;
+      if (dx * dx + dz * dz < 10.2 && divBob[d.idx] <= 0) { divBob[d.idx] = 1; if (Math.random() < 0.5) buoyPassFX(d, false); }
     }
   }
 }
@@ -2070,7 +2286,7 @@ let lastPlayerGates = 0;
 function onBuoyGate(g){
   triggerSlowmo(0.6, 0.5, 1);
   camPulse = 1;
-  showTick('⚓ BUOY ' + (((g - 1) % 4) + 1) + '/4');
+  showTick('⚓ SECTOR ' + (((g - 1) % 4) + 1) + '/4');
 }
 
 // comedy captain: pops in after a noticeable player crash, never spams
@@ -2123,6 +2339,7 @@ class Vessel {
     this.throttleCur = 0; this.steerCur = 0;
     this.stuckTime = 0; this.stuckNX = 0; this.stuckNZ = 0; this.bonkNextAt = 0;
     this.aiOffset = 0; this.aiSkill = 1; this.bobPhase = Math.random() * 6.28;
+    this.lane = PLAYER_LANE; this.laneShiftT = 0; // BUILD 4.0 lane assignment
     this.wakeAcc = 0; this.hitCount = 0; this.sparkAcc = 0; this.smokeAcc2 = 0;
     this.combo = 0; this.maxCombo = 0; this.launchT = 0; this.streakAcc = 0;
     this.wake = new WakeTrail();
@@ -2153,12 +2370,14 @@ class Vessel {
     if (this.launchT > 0) { this.launchT -= dt; this.throttle = 0; } // staggered grid launch
     // --- longitudinal: the throttle spools up slowly, like a real tug's plant ---
     const throttleTarget = THREE.MathUtils.clamp(this.throttle, -1, 1);
-    this.throttleCur = THREE.MathUtils.damp(this.throttleCur, throttleTarget, this.isPlayer ? 2.3 : 3.2, dt);
+    this.throttleCur = THREE.MathUtils.damp(this.throttleCur, throttleTarget, this.isPlayer ? 3.1 : 3.6, dt);
     let acc = 0;
     if (this.throttleCur > 0.015) acc += this.throttleCur * st.acc;
     else if (this.throttleCur < -0.015) acc += this.throttleCur * st.acc * (st.qrev ? 0.85 : 0.45);
-    acc -= this.speed * 0.32;                       // water drag
-    acc -= Math.sign(this.speed) * this.speed * Math.abs(this.speed) * 0.006;
+    // drag tuned per-boat so full throttle settles right at the rated top
+    // speed (BUILD 4.0 powerboat pace) instead of running out of puff early
+    acc -= this.speed * (st.acc / st.top) * 0.92;
+    acc -= Math.sign(this.speed) * this.speed * Math.abs(this.speed) * 0.0012;
     if (this.boosting) acc += st.acc * (st.turbo ? 2.4 : 1.8);
     this.speed += acc * dt;
     const top = st.top * (this.boosting ? 1.45 : 1);
@@ -2169,7 +2388,10 @@ class Vessel {
     // direct, predictable wheel response — but a tug keeps authority at low
     // speed too (azimuth drives), so the factor never quite reaches zero
     const spdF = THREE.MathUtils.clamp(0.35 + Math.abs(this.speed) / 10, 0, 1.1);
-    const turnIn = this.steerCur * st.turn * spdF * (this.speed < 0 ? -1 : 1);
+    // at very high speed the wheel answers a touch gentler — fast, but logical
+    const srNow = Math.abs(this.speed) / st.top;
+    const hiSpd = THREE.MathUtils.clamp(1 - Math.max(0, srNow - 0.7) * 0.55, 0.62, 1);
+    const turnIn = this.steerCur * st.turn * spdF * hiSpd * (this.speed < 0 ? -1 : 1);
     this.heading += turnIn * dt;
     // carving: steering transfers speed into lateral slip, and the slide lasts
     this.sideVel += -turnIn * this.speed * 0.42 * dt;
@@ -2235,7 +2457,9 @@ class Vessel {
     }
     // --- wake & spray ---
     this.emitParticles(dt, fx, fz, rx, rz);
-    this.wake.push(this.pos.x - fx * 8.2, this.pos.z - fz * 8.2, fx, fz, Math.abs(this.speed) > 1.2 && !this.eliminated);
+    // BUILD 4.0: the wake stretches longer and wider the faster she runs
+    this.wake.wScale = 1 + speedRatio * 0.9;
+    this.wake.push(this.pos.x - fx * 8.2, this.pos.z - fz * 8.2, fx, fz, Math.abs(this.speed) > 1.2 && !this.eliminated, 1.2 + speedRatio * 2.4);
     this.wake.build();
     if (this.jet) {
       this.jet.visible = this.boosting;
@@ -2351,7 +2575,7 @@ class Vessel {
     if (this.boosting || Math.abs(this.sideVel) > 4 || spd > this.stats.top * 0.5) {
       // bow spray — volume scales with speed
       const side = this.sideVel > 0 ? 1 : -1;
-      const nSpray = this.boosting ? 3 : 2;
+      const nSpray = this.boosting ? 4 : (spd > this.stats.top * 0.75 ? 3 : 2);
       for (let i = 0; i < nSpray; i++) {
         spawnP(this.pos.x + fx * 7.5 + rx * side * 3.4, 1.1, this.pos.z + fz * 7.5 + rz * side * 3.4,
           rx * side * (3 + Math.random() * 3) + fx * 2, 2.6 + Math.random() * 2.4, rz * side * (3 + Math.random() * 3) + fz * 2,
@@ -2370,15 +2594,15 @@ class Vessel {
           0.75, 5.2 + spd * 0.12, 0.5);
       }
     }
-    if (this.isPlayer && spd > this.stats.top * 0.72) {
-      // speed streaks: spray streaming past at high speed sells the velocity
-      this.streakAcc += dt * 26;
+    if (this.isPlayer && spd > this.stats.top * 0.55) {
+      // speed streaks + wave-chop foam streaming past: sells the velocity
+      this.streakAcc += dt * 34;
       while (this.streakAcc > 1) {
         this.streakAcc -= 1;
         const side = Math.random() < 0.5 ? -1 : 1;
         spawnP(this.pos.x + fx * 14 + rx * side * (6 + Math.random() * 7), 1 + Math.random() * 3.5,
           this.pos.z + fz * 14 + rz * side * (6 + Math.random() * 7),
-          -fx * spd * 0.92, 0, -fz * spd * 0.92, 0.32, 1.6, 0.4);
+          -fx * spd * 0.92, 0, -fz * spd * 0.92, 0.34, 2.6, 0.5);
       }
     }
   }
@@ -2442,10 +2666,30 @@ function aiControl(v, dt){
   const targetDist = (v.sampleIdx / SAMPLES) * trackLen + lookAhead;
   const tp = trackPointAt(targetDist);
   const tan = trackTangentAt(targetDist);
-  // funnel onto the centre line when approaching the gap, so rivals thread it cleanly
-  let aiOff = v.aiOffset;
+  // BUILD 4.0 lane discipline: hold your lane; shift ONE lane to overtake a
+  // slower boat ahead, then come back. Near the gap, the two lanes beside the
+  // player's step one lane outward (the gap tugs sit on their centres), while
+  // a rival in the player's own lane threads the gap just like he does.
+  v.laneShiftT -= dt;
+  let effLane = v.lane;
   const dGap = ((GAP.dist - targetDist) % trackLen + trackLen) % trackLen;
-  if (dGap < 95) aiOff *= THREE.MathUtils.clamp((dGap - 16) / 79, 0, 1);
+  if (dGap < 130 || dGap > trackLen - 30) {
+    if (v.lane === PLAYER_LANE - 1) effLane = Math.max(0, v.lane - 1);
+    else if (v.lane === PLAYER_LANE + 1) effLane = Math.min(LANE_COUNT - 1, v.lane + 1);
+  } else if (v.laneShiftT <= 0) {
+    for (const o of vessels) {
+      if (o === v || o.eliminated) continue;
+      const rel = o.progress - v.progress;
+      if (o.lane === v.lane && rel > 4 && rel < 30 && o.speed < v.speed - 1.5) {
+        const nl = v.lane + (Math.random() < 0.5 ? -1 : 1);
+        if (nl >= 0 && nl < LANE_COUNT) { v.lane = nl; effLane = nl; }
+        v.laneShiftT = 5 + Math.random() * 4;
+        break;
+      }
+    }
+  }
+  v.aiOffset = THREE.MathUtils.damp(v.aiOffset, laneOffset(effLane), 1.1, dt);
+  const aiOff = v.aiOffset;
   const tx = tp.x - tan.z * aiOff, tz = tp.z + tan.x * aiOff;
   const dx = tx - v.pos.x, dz = tz - v.pos.z;
   const want = Math.atan2(dx, dz);
@@ -2764,10 +3008,14 @@ function buildField(){
         top: base.top * skill * 1.02, acc: base.acc * skill, turn: base.turn, grip: base.grip
       }, false);
       v.aiSkill = skill;
-      v.aiOffset = (Math.random() - 0.5) * 10;
       vessels.push(v);
     });
   }
+  // BUILD 4.0: every racer owns a lane — the player takes a middle lane,
+  // the rivals fill the rest; each boat starts centred in its own lane
+  player.lane = PLAYER_LANE;
+  const freeLanes = [0, 1, 2, 3, 4, 5].filter(l => l !== PLAYER_LANE);
+  vessels.forEach(v => { if (!v.isPlayer) { v.lane = freeLanes.shift(); v.aiOffset = laneOffset(v.lane); } });
   // start grid: two columns behind the line, player in slot 3
   const order = [...vessels];
   const slots = order.map((v, i) => i);
@@ -2776,7 +3024,7 @@ function buildField(){
   order.forEach((v, i) => {
     const row = Math.floor(i / 2), col = i % 2;
     const dist = -14 - row * 17 - col * 8.5; // staggered rows string the pack out
-    v.reset(dist, col === 0 ? -10.5 : 10.5);
+    v.reset(dist, laneOffset(v.lane));
     v.progress = dist; // grid offset counts as negative progress
     if (!v.isPlayer) {
       v.launchT = 0.15 + row * 0.3 + Math.random() * 0.35; // human-like reaction spread
@@ -2808,7 +3056,7 @@ function endRace(){
   hud.style.display = 'none';
   $('topbar').style.display = 'none';
   $('touch').style.display = 'none';
-  AudioSys.engine(0, 0); AudioSys.roar(0);
+  AudioSys.engine(0, 0); AudioSys.roar(0); AudioSys.wind(0);
   let standings;
   if (raceMode === 'elim') {
     const alive = vessels.filter(v => !v.eliminated).sort((a, b) => b.progress - a.progress);
@@ -3435,7 +3683,7 @@ function togglePause(){
     $('pauseScr').classList.remove('fromHome');
     $('pauseScr').style.display = 'flex';
     syncSettingsUI();
-    AudioSys.engine(0, 0); AudioSys.roar(0);
+    AudioSys.engine(0, 0); AudioSys.roar(0); AudioSys.wind(0);
   } else if (gameState === 'paused') {
     resumeGame();
   }
@@ -3452,11 +3700,21 @@ const _lookT = new THREE.Vector3();
 let camFov = 62, menuAngle = 0;
 let camMode = 0, camPulse = 0; // 0 chase · 1 low side drone · 2 high drone · 3 bow
 const CAM_NAMES = ['CHASE', 'LOW SIDE', 'HIGH', 'BOW'];
+// BUILD 4.0 dynamic zoom: a spring that punches IN on acceleration / boost
+// and pulls BACK on hard deceleration — the motorboat-race fun core
+let zoomKick = 0, zoomVel = 0, prevPSpeed = 0;
 function updateCamera(dt, t){
   if (player && (gameState === 'racing' || gameState === 'count' || gameState === 'paused' || gameState === 'done')) {
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
     const rx = fz, rz = -fx;
     const spdR = Math.min(1, Math.abs(player.speed) / player.stats.top);
+    // feed the zoom spring with the player's longitudinal acceleration
+    const accNow = dt > 0.001 ? (Math.abs(player.speed) - prevPSpeed) / dt : 0;
+    prevPSpeed = Math.abs(player.speed);
+    const zoomTarget = THREE.MathUtils.clamp(accNow * 0.045, -1, 1) + (player.boosting ? 0.55 : 0);
+    zoomVel += ((zoomTarget - zoomKick) * 26 - zoomVel * 9) * dt;
+    zoomKick = THREE.MathUtils.clamp(zoomKick + zoomVel * dt, -1.15, 1.15);
+    const zk = camMode === 0 ? zoomKick : zoomKick * 0.5; // full punch on chase, milder elsewhere
     let tx, ty, tz, lx, ly, lz, baseFov, posRate, lookRate;
     if (camMode === 1) {          // low drone tracking from the side
       tx = player.pos.x + rx * 27 + fx * 5;  ty = 4.4; tz = player.pos.z + rz * 27 + fz * 5;
@@ -3472,11 +3730,14 @@ function updateCamera(dt, t){
       lx = player.pos.x + fx * 70; ly = 2.0; lz = player.pos.z + fz * 70;
       baseFov = 66; posRate = 42; lookRate = 42;
     } else {                      // normal chase cam (default)
-      const back = 25 + Math.abs(player.speed) * 0.18;
-      tx = player.pos.x - fx * back; ty = 11.5; tz = player.pos.z - fz * back;
+      // at sustained top speed she sits a little higher and farther back;
+      // the zoom kick dollies in on the gas and out on the brake
+      const back = (25 + Math.abs(player.speed) * 0.18) * (1 - zk * 0.16);
+      tx = player.pos.x - fx * back; ty = 11.5 + spdR * 2.2; tz = player.pos.z - fz * back;
       lx = player.pos.x + fx * 16; ly = 3.5; lz = player.pos.z + fz * 16;
-      baseFov = 62 + spdR * 10 + (player.boosting ? 6 : 0); posRate = 7; lookRate = 11;
+      baseFov = 62 + spdR * 10 + (player.boosting ? 6 : 0) + zk * 8; posRate = 7; lookRate = 11;
     }
+    if (camMode !== 0) baseFov += zk * 8; // the zoom punch still reads on the drone/bow cams, just gentler
     camTarget.set(tx, ty, tz);
     camPos.lerp(camTarget, 1 - Math.exp(-posRate * dt));
     camera.position.copy(camPos);
@@ -3513,13 +3774,8 @@ function animate(){
   waterUniforms.uTime.value = t;
   water.position.set(Math.round(camera.position.x / 2) * 2, 0, Math.round(camera.position.z / 2) * 2); // Liran's sea grid follows the camera
   clouds.rotation.y = t * 0.004;
-  for (const b of buoyList) {
-    if (b.bobT > 0) b.bobT = Math.max(0, b.bobT - dt * 1.8);
-    const bob = b.bobT * b.bobT;
-    b.mesh.position.y = waterHeight(b.x, b.z, t) * 0.6 - bob * 1.5;
-    b.mesh.rotation.x = Math.sin(t * 1.4 + b.phase) * (0.1 + bob * 0.55);
-    b.mesh.rotation.z = Math.cos(t * 1.1 + b.phase) * (0.1 + bob * 0.55);
-  }
+  updateDividers(dt, t);
+  updateArrows(dt, t);
   const spinRadar = m => { if (m && m.userData.radar) m.userData.radar.rotation.y += dt * 2.6; };
   for (const v of vessels) spinRadar(v.mesh);
   for (const gt of gapTugs) spinRadar(gt.mesh);
@@ -3576,6 +3832,7 @@ function animate(){
     updateBuoyProximity();
     updateRings(gdt);
     AudioSys.engine(Math.abs(player.speed) / player.stats.top * (0.55 + 0.45 * timeScale), player.throttleCur);
+    AudioSys.wind(THREE.MathUtils.clamp((Math.abs(player.speed) / player.stats.top - 0.32) / 0.68, 0, 1) * 0.22);
     updateHUD();
     if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) hudMsg.textContent = ''; }
   } else if (gameState === 'done') {
